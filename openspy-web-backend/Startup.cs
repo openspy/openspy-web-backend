@@ -1,7 +1,6 @@
 ﻿using System;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,6 +17,7 @@ using SendGrid;
 using CoreWeb.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using Microsoft.Extensions.Hosting;
 
 namespace CoreWeb
 {
@@ -101,16 +101,23 @@ namespace CoreWeb
             });
             services.AddAuthentication("ApiKeyAuth").AddScheme<ApiKeyAuthOpts, ApiKeyAuthHandler>("ApiKeyAuth", "ApiKeyAuth", opts => { });
 
-            services.AddMvc(opt =>
+            services.AddControllers(options =>
             {
-                opt.EnableEndpointRouting = false;
-                opt.OutputFormatters.RemoveType<HttpNoContentOutputFormatter>();
-                opt.Filters.Add(typeof(JsonExceptionFilter));
-            }).SetCompatibilityVersion(CompatibilityVersion.Latest)
-            .AddNewtonsoftJson(options => {
-                options.SerializerSettings.MaxDepth = 3;
-                options.SerializerSettings.ReferenceLoopHandling = Newtonsoft.Json.ReferenceLoopHandling.Ignore;
+                options.EnableEndpointRouting = false;
+                options.OutputFormatters.RemoveType<HttpNoContentOutputFormatter>();
+                options.Filters.Add<JsonExceptionFilter>();
             });
+
+            // services.AddMvc(opt =>
+            // {
+            //     opt.EnableEndpointRouting = false;
+            //     opt.OutputFormatters.RemoveType<HttpNoContentOutputFormatter>();
+            //     opt.Filters.Add(typeof(JsonExceptionFilter));
+            // }).SetCompatibilityVersion(CompatibilityVersion.Latest)
+            // .AddNewtonsoftJson(options => {
+            //     options.SerializerSettings.MaxDepth = 3;
+            //     options.SerializerSettings.ReferenceLoopHandling = Newtonsoft.Json.ReferenceLoopHandling.Ignore;
+            // });
 
             var builder = new ConfigurationBuilder()
                     .SetBasePath(Directory.GetCurrentDirectory())
@@ -207,7 +214,7 @@ namespace CoreWeb
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
-        public void Configure(IApplicationBuilder app, IHostingEnvironment env, IServiceProvider serviceProvider, ILoggerFactory loggerFactory)
+        public void Configure(IApplicationBuilder app, IWebHostEnvironment env, IServiceProvider serviceProvider, ILoggerFactory loggerFactory)
         {
             app.UseAuthentication();
             if (env.IsDevelopment())

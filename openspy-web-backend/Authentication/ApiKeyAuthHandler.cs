@@ -6,32 +6,34 @@ using System.Security.Principal;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
 using System;
+using Newtonsoft.Json;
 using System.Text;
-using System.Text.Json;
 
 namespace CoreWeb.Authentication
 {
     public class ApiKeyAuthHandler : AuthenticationHandler<ApiKeyAuthOpts>
     {
         private APIKeyProvider apiKeyProvider;
-        public ApiKeyAuthHandler(IOptionsMonitor<ApiKeyAuthOpts> options, ILoggerFactory logger, UrlEncoder encoder, APIKeyProvider apiKeyProvider)
-                : base(options, logger, encoder)
+        public ApiKeyAuthHandler(IOptionsMonitor<ApiKeyAuthOpts> options, ILoggerFactory logger, UrlEncoder encoder, ISystemClock clock, APIKeyProvider apiKeyProvider)
+                : base(options, logger, encoder, clock)
         {
             this.apiKeyProvider = apiKeyProvider;
         }
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
+            return Task.Run(() =>
+            {
                 try {
                     var APIKey = Context.Request.Headers["APIKey"];
                     var encrypted_buff = Convert.FromBase64String(APIKey);
                     var DecryptedAPIKey = apiKeyProvider.DecryptData(encrypted_buff);
-                    SignedKeyData signedData = JsonSerializer.Deserialize<SignedKeyData>(Encoding.ASCII.GetString(DecryptedAPIKey));
+                    SignedKeyData signedData = JsonConvert.DeserializeObject<SignedKeyData>(Encoding.ASCII.GetString(DecryptedAPIKey));
                     if(signedData.expiresAt.HasValue)
                     {
                         DateTime expireTime = DateTime.FromFileTimeUtc(signedData.expiresAt.Value);
                         if(DateTime.Now > expireTime)
                         {
-                            return Task.FromResult(AuthenticateResult.Fail("Expired Token"));
+                            return AuthenticateResult.Fail("Expired Token");
                         }
                     }
                     var identity = new GenericIdentity("API");
@@ -45,12 +47,14 @@ namespace CoreWeb.Authentication
                     var principal = new GenericPrincipal(identity, new[] { signedData.name });
 
                     var ticket = new AuthenticationTicket(principal, new AuthenticationProperties(), Scheme.Name);
-                    return Task.FromResult(AuthenticateResult.Success(ticket));
+                    return AuthenticateResult.Success(ticket);
                 }
                  catch(System.Exception e)
                 {
-                    return Task.FromResult(AuthenticateResult.Fail("Invalid APIKey"));
+                    return AuthenticateResult.Fail("Invalid APIKey");
                 }
+
+            });
         }
     }
 }

@@ -1,5 +1,4 @@
-﻿using CoreWeb.Controllers.Presence;
-using CoreWeb.Database;
+﻿using CoreWeb.Database;
 using CoreWeb.Models;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
@@ -13,18 +12,16 @@ namespace CoreWeb.Repository
     public class BlockRepository : IRepository<Block, BuddyLookup>
     {
         private GameTrackerDBContext gameTrackerDb;
-        private IRepository<User, UserLookup> userRepository;
         private IRepository<Profile, ProfileLookup> profileRepository;
         private IMQConnectionFactory connectionFactory;
         private String GP_EXCHANGE;
         private String GP_BLOCK_ROUTING_KEY;
 
-        public BlockRepository(GameTrackerDBContext gameTrackerDb, IRepository<User, UserLookup> userRepository, IRepository<Profile, ProfileLookup> profileRepository, IMQConnectionFactory connectionFactory)
+        public BlockRepository(GameTrackerDBContext gameTrackerDb, IRepository<Profile, ProfileLookup> profileRepository, IMQConnectionFactory connectionFactory)
         {
             GP_EXCHANGE = "presence.core";
             GP_BLOCK_ROUTING_KEY = "presence.buddies";
 
-            this.userRepository = userRepository;
             this.profileRepository = profileRepository;
             this.gameTrackerDb = gameTrackerDb;
             this.connectionFactory = connectionFactory;

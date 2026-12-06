@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Threading.Tasks;
@@ -33,7 +32,6 @@ namespace CoreWeb.Repository
             {
                 return await gameMasterDb.Group.ToListAsync();
             }
-            return null;
         }
         public Task<bool> Delete(GroupLookup lookup)
         {

@@ -5,15 +5,14 @@ using System.Linq;
 using System.Threading.Tasks;
 using CoreWeb.Database;
 using CoreWeb.Models;
-using System.Text.RegularExpressions;
 using CoreWeb.Exception;
 
 namespace CoreWeb.Repository
 {
     public class ProfileRepository : IRepository<Profile, ProfileLookup>
     {
-        private readonly int NAMESPACEID_GAMESPY = 1;
-        private readonly int NAMESPACEID_IGN = 15;
+        private const int NAMESPACEID_GAMESPY = 1;
+        private const int NAMESPACEID_IGN = 15;
         private GameTrackerDBContext gameTrackerDb;
         private IRepository<User, UserLookup> userRepository;
         public ProfileRepository(GameTrackerDBContext gameTrackerDb, IRepository<User, UserLookup> userRepository)

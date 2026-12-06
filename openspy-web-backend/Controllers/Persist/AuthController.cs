@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using CoreWeb.Repository;
 using CoreWeb.Models;
@@ -201,7 +200,7 @@ namespace CoreWeb.Controllers.Persist
                     throw new AuthInvalidCredentialsException();
                 }
                 return response;
-            } catch(AuthInvalidCredentialsException e) {
+            } catch(AuthInvalidCredentialsException) {
                 var profile = (await profileRepository.Lookup(new ProfileLookup {id = configuration.GetValue<int>("PersistCdKeyAuthFallbackProfile")})).FirstOrDefault();
                 response.profile = profile;
                 var userLookup = new UserLookup();

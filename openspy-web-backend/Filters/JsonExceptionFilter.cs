@@ -6,11 +6,9 @@ using Microsoft.Extensions.Configuration;
 
 public class JsonExceptionFilter : IExceptionFilter
 {
-    private IConfiguration configuration;
     private bool development;
     public JsonExceptionFilter(IConfiguration configuration)
     {
-        this.configuration = configuration;
         var dev_settings = configuration.GetValue<string>("ASPNETCORE_ENVIRONMENT");
         if(dev_settings != null)
             development = dev_settings.ToLower().CompareTo("development") == 0;

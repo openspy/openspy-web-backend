@@ -5,8 +5,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using CoreWeb.Database;
 using CoreWeb.Models;
-using SendGrid;
-using SendGrid.Helpers.Mail;
 using CoreWeb.Services;
 
 namespace CoreWeb.Repository
@@ -14,9 +12,9 @@ namespace CoreWeb.Repository
     public class UserRepository : IRepository<User, UserLookup>
     {
         private const int REDIS_SESSION_DB = 3;
-        private readonly int PARTNERID_GAMESPY = 0;
-        private readonly int PARTNERID_IGN = 10;
-        private readonly int PARTNERID_EA = 20;
+        private const int PARTNERID_GAMESPY = 0;
+        private const int PARTNERID_IGN = 10;
+        private const int PARTNERID_EA = 20;
         private GameTrackerDBContext gameTrackerDb;
         private SessionCacheDatabase sessionCache;
         private EmailService emailService;

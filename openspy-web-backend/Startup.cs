@@ -106,18 +106,10 @@ namespace CoreWeb
                 options.EnableEndpointRouting = false;
                 options.OutputFormatters.RemoveType<HttpNoContentOutputFormatter>();
                 options.Filters.Add<JsonExceptionFilter>();
+            }).AddNewtonsoftJson(options => {
+                options.SerializerSettings.MaxDepth = 3;
+                options.SerializerSettings.ReferenceLoopHandling = Newtonsoft.Json.ReferenceLoopHandling.Ignore;
             });
-
-            // services.AddMvc(opt =>
-            // {
-            //     opt.EnableEndpointRouting = false;
-            //     opt.OutputFormatters.RemoveType<HttpNoContentOutputFormatter>();
-            //     opt.Filters.Add(typeof(JsonExceptionFilter));
-            // }).SetCompatibilityVersion(CompatibilityVersion.Latest)
-            // .AddNewtonsoftJson(options => {
-            //     options.SerializerSettings.MaxDepth = 3;
-            //     options.SerializerSettings.ReferenceLoopHandling = Newtonsoft.Json.ReferenceLoopHandling.Ignore;
-            // });
 
             var builder = new ConfigurationBuilder()
                     .SetBasePath(Directory.GetCurrentDirectory())

@@ -1,7 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
 using CoreWeb.Filters;
-using CoreWeb.Models;
 using Newtonsoft.Json;
 
 namespace CoreWeb.Models

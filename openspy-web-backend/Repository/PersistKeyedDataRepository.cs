@@ -1,7 +1,6 @@
 ﻿using CoreWeb.Database;
 using CoreWeb.Models;
 using Microsoft.EntityFrameworkCore;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -11,13 +10,11 @@ namespace CoreWeb.Repository
     public class PersistKeyedDataRepository : IRepository<PersistKeyedData, PersistKeyedDataLookup>
     {
         private GameTrackerDBContext gameTrackerDb;
-        private IRepository<User, UserLookup> userRepository;
         private IRepository<Profile, ProfileLookup> profileRepository;
         private IRepository<Game, GameLookup> gameRepository;
-        public PersistKeyedDataRepository(GameTrackerDBContext gameTrackerDb, IRepository<User, UserLookup> userRepository, IRepository<Profile, ProfileLookup> profileRepository, IRepository<Game, GameLookup> gameRepository)
+        public PersistKeyedDataRepository(GameTrackerDBContext gameTrackerDb, IRepository<Profile, ProfileLookup> profileRepository, IRepository<Game, GameLookup> gameRepository)
         {
             this.gameTrackerDb = gameTrackerDb;
-            this.userRepository = userRepository;
             this.profileRepository = profileRepository;
             this.gameRepository = gameRepository;
         }

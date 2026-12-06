@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using CoreWeb.Models;
 namespace CoreWeb.Models
 {
     public class SendMessageRequest

@@ -13,7 +13,6 @@ namespace CoreWeb.Repository
     public class BuddyRepository : IRepository<Buddy, BuddyLookup>
     {
         private GameTrackerDBContext gameTrackerDb;
-        private IRepository<User, UserLookup> userRepository;
         private IRepository<Profile, ProfileLookup> profileRepository;
         private IMQConnectionFactory connectionFactory;
         private String GP_EXCHANGE;
@@ -21,13 +20,12 @@ namespace CoreWeb.Repository
         private TimeSpan BUDDY_ADDREQ_EXPIRETIME;
         private PresenceStatusDatabase presenceStatusDatabase;
 
-        public BuddyRepository(GameTrackerDBContext gameTrackerDb, IRepository<User, UserLookup> userRepository, IRepository<Profile, ProfileLookup> profileRepository, IMQConnectionFactory connectionFactory, PresenceStatusDatabase presenceStatusDatabase)
+        public BuddyRepository(GameTrackerDBContext gameTrackerDb, IRepository<Profile, ProfileLookup> profileRepository, IMQConnectionFactory connectionFactory, PresenceStatusDatabase presenceStatusDatabase)
         {
             GP_EXCHANGE = "presence.core";
             GP_BUDDY_ROUTING_KEY = "presence.buddies";
             BUDDY_ADDREQ_EXPIRETIME = TimeSpan.FromSeconds(604800);
 
-            this.userRepository = userRepository;
             this.profileRepository = profileRepository;
             this.gameTrackerDb = gameTrackerDb;
             this.connectionFactory = connectionFactory;

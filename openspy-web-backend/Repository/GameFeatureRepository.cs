@@ -1,9 +1,7 @@
 using System;
-using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CoreWeb.Database;
 using CoreWeb.Models;
 using CoreWeb.Models.EA;
 

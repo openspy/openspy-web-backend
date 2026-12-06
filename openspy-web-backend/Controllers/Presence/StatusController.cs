@@ -1,6 +1,4 @@
-﻿using System;
-using System.Net;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Microsoft.AspNetCore.Mvc;
 using CoreWeb.Models;
 using CoreWeb.Repository;

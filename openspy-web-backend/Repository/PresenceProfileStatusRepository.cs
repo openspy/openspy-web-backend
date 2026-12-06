@@ -74,13 +74,14 @@ namespace CoreWeb.Repository
         }
         private async Task<PresenceProfileStatus> GetStatusFromProfile(Profile profile)
         {
+            //XXX: change to HMGet
             PresenceProfileStatus status = new PresenceProfileStatus();
             var redis_hash_key = "status_" + profile.Id;
             var db = presenceStatusDatabase.GetDatabase();
             status.IP = db.HashGet(redis_hash_key, "address");
-            ushort.TryParse(db.HashGet(redis_hash_key, "port"), out status.Port);
-            uint.TryParse(db.HashGet(redis_hash_key, "status"), out status.statusFlags);
-            uint.TryParse(db.HashGet(redis_hash_key, "quiet_flags"), out status.quietFlags);
+            ushort.TryParse((string)db.HashGet(redis_hash_key, "port"), out status.Port);
+            uint.TryParse((string)db.HashGet(redis_hash_key, "status"), out status.statusFlags);
+            uint.TryParse((string)db.HashGet(redis_hash_key, "quiet_flags"), out status.quietFlags);
             status.statusText = db.HashGet(redis_hash_key, "status_string");
             status.locationText = db.HashGet(redis_hash_key, "location_string");
             status.profile = profile;
@@ -98,16 +99,14 @@ namespace CoreWeb.Repository
             var redis_hash_key = "status_" + to_profile.Id;
             var db = presenceStatusDatabase.GetDatabase();
             ConnectionFactory factory = connectionFactory.Get();
-            using (IConnection connection = factory.CreateConnection())
+            await using (IConnection connection = await factory.CreateConnectionAsync())
             {
-                using (IModel channel = connection.CreateModel())
+                await using (IChannel channel = await connection.CreateChannelAsync())
                 {
                     String message = String.Format("\\type\\status_update\\profileid\\{0}", to_profile.Id);
                     byte[] messageBodyBytes = System.Text.Encoding.UTF8.GetBytes(message);
 
-                    IBasicProperties props = channel.CreateBasicProperties();
-                    props.ContentType = "text/plain";
-                    channel.BasicPublish(GP_EXCHANGE, GP_BUDDY_ROUTING_KEY, props, messageBodyBytes);
+                    await channel.BasicPublishAsync(GP_EXCHANGE, GP_BUDDY_ROUTING_KEY, messageBodyBytes);
                 }
             }
             db.KeyDelete(redis_hash_key);
@@ -141,17 +140,14 @@ namespace CoreWeb.Repository
             }
             
             ConnectionFactory factory = connectionFactory.Get();
-            using (IConnection connection = factory.CreateConnection())
+            await using (IConnection connection = await factory.CreateConnectionAsync())
             {
-                using (IModel channel = connection.CreateModel())
+                await using (IChannel channel = await connection.CreateChannelAsync())
                 {
                     String message = String.Format("\\type\\status_update\\profileid\\{0}\\status_string\\{1}\\status\\{2}\\location_string\\{3}\\quiet_flags\\{4}\\ip\\{5}\\port\\{6}", profile.Id,
-                status.statusText, status.statusFlags, status.locationText, status.quietFlags, status.IP, status.Port);
+                        status.statusText, status.statusFlags, status.locationText, status.quietFlags, status.IP, status.Port);
                     byte[] messageBodyBytes = System.Text.Encoding.UTF8.GetBytes(message);
-
-                    IBasicProperties props = channel.CreateBasicProperties();
-                    props.ContentType = "text/plain";
-                    channel.BasicPublish(GP_EXCHANGE, GP_BUDDY_ROUTING_KEY, props, messageBodyBytes);
+                    await channel.BasicPublishAsync(GP_EXCHANGE, GP_BUDDY_ROUTING_KEY, messageBodyBytes);
                 }
             }
 

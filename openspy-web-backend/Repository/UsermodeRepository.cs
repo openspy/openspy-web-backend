@@ -59,7 +59,7 @@ namespace CoreWeb.Repository
             result.hostmask = redisValues[1];
             result.comment = redisValues[2];
             result.machineid = redisValues[3];
-            if(int.TryParse(redisValues[4], out int modeflags)) {
+            if(int.TryParse((string)redisValues[4], out int modeflags)) {
                 result.modeflags = modeflags;
             } else {
                 result.modeflags = 0;
@@ -69,12 +69,12 @@ namespace CoreWeb.Repository
             result.setByNick = redisValues[5];
             result.setByHost = redisValues[6];
 
-            if(int.TryParse(redisValues[7], out int setByPid)) {
+            if(int.TryParse((string)redisValues[7], out int setByPid)) {
                 result.setByPid = setByPid;
             }
             
 
-            if(int.TryParse(redisValues[8], out int profileid)) {
+            if(int.TryParse((string)redisValues[8], out int profileid)) {
                 if(profileid == 0) 
                     result.profileid = null;
                 else 
@@ -214,7 +214,7 @@ namespace CoreWeb.Repository
                     await ResyncChannelUsermodes(usermode.channelmask);
                 }
 
-                SendBansUpdate(usermodes, false);
+                await SendBansUpdate(usermodes, false);
                 return usermodes.Count > 0 && total_modified > 0;
             });
         }
@@ -222,7 +222,7 @@ namespace CoreWeb.Repository
             var db = peerChatCacheDb.GetDatabase();
             db.KeyDelete("USERMODE_" + id.ToString());
         }
-        private void SendBansUpdate(IEnumerable<UsermodeRecord> usermodes, bool add)
+        private async Task SendBansUpdate(IEnumerable<UsermodeRecord> usermodes, bool add)
         {
             var db = peerChatCacheDb.GetDatabase();
             IScanningCursor cursor = null;
@@ -235,15 +235,16 @@ namespace CoreWeb.Repository
                     do
                     {
                         entries = db.HashScan("channels", usermode.channelmask, 10, cursor?.Cursor ?? 0);
-                        foreach (var entry in entries)
+                        
+                        ConnectionFactory factory = connectionFactory.Get();
+                        await using (IConnection connection = await factory.CreateConnectionAsync())
                         {
-                            ConnectionFactory factory = connectionFactory.Get();
-                            using (IConnection connection = factory.CreateConnection())
+                            await using (IChannel channel = await connection.CreateChannelAsync())
                             {
-                                using (IModel channel = connection.CreateModel())
+                                var modeString = (add ? "+" : "-") + "b *@" + usermode.hostmask;
+                                foreach (var entry in entries)
                                 {
-                                    var modeString = (add ? "+" : "-") + "b *@" + usermode.hostmask;
-                                    SendModeString(entry.Value, modeString);
+                                    await SendModeString(channel, entry.Value, modeString);
                                 }
                             }
                         }
@@ -252,21 +253,12 @@ namespace CoreWeb.Repository
                 }
             }
         }
-        private void SendModeString(String toChannel, String modeString) {
-            ConnectionFactory factory = connectionFactory.Get();
-            using (IConnection connection = factory.CreateConnection())
-            {
-                using (IModel channel = connection.CreateModel())
-                {
-                    var modeStringBytes = System.Text.Encoding.UTF8.GetBytes(modeString);
-                    String message = String.Format("\\type\\MODE\\toChannelId\\{0}\\message\\{1}\\fromUserId\\-1\\includeSelf\\1", toChannel, Convert.ToBase64String(modeStringBytes));
-                    byte[] messageBodyBytes = System.Text.Encoding.UTF8.GetBytes(message);
+        private ValueTask SendModeString(IChannel amqpChannel, String toChannel, String modeString) {
+            var modeStringBytes = System.Text.Encoding.UTF8.GetBytes(modeString);
+            String message = String.Format("\\type\\MODE\\toChannelId\\{0}\\message\\{1}\\fromUserId\\-1\\includeSelf\\1", toChannel, Convert.ToBase64String(modeStringBytes));
+            byte[] messageBodyBytes = System.Text.Encoding.UTF8.GetBytes(message);
 
-                    IBasicProperties props = channel.CreateBasicProperties();
-                    props.ContentType = "text/plain";
-                    channel.BasicPublish(PEERCHAT_EXCHANGE, PEERCAHT_CLIENT_MESSAGE_KEY, props, messageBodyBytes);
-                }
-            }
+            return amqpChannel.BasicPublishAsync(PEERCHAT_EXCHANGE, PEERCAHT_CLIENT_MESSAGE_KEY, messageBodyBytes);
         }
         public async Task<UsermodeRecord> Update(UsermodeRecord model)
         {
@@ -281,14 +273,14 @@ namespace CoreWeb.Repository
                 var entry = await peerChatDb.AddAsync<UsermodeRecord>(model);
                 var num_modified = await peerChatDb.SaveChangesAsync();
                 await ApplyUserrecords(entry.Entity);
-                SendBansUpdate(new List<UsermodeRecord> { entry.Entity }, false);
+                await SendBansUpdate(new List<UsermodeRecord> { entry.Entity }, false);
                 await ResyncChannelUsermodes(model.channelmask);
                 
                 return entry.Entity;
             } else {
                 if(model.channelmask.Contains("*")) return null;
                 model.Id = WriteTemporaryUsermode(model);
-                SendBansUpdate(new List<UsermodeRecord> { model }, true);
+                await SendBansUpdate(new List<UsermodeRecord> { model }, true);
                 await ResyncChannelUsermodes(model.channelmask);
                 return model;
             }            
@@ -386,18 +378,16 @@ namespace CoreWeb.Repository
             if(!string.IsNullOrEmpty(model.hostmask) && model.hostmask.Length > 0 && (model.modeflags & (int)EUserChannelFlag.EUserChannelFlag_Banned) != 0)
             {
                 ConnectionFactory factory = connectionFactory.Get();
-                using (IConnection connection = factory.CreateConnection())
+                await using (IConnection connection = await factory.CreateConnectionAsync())
                 {
-                    using (IModel channel = connection.CreateModel())
+                    await using (IChannel channel = await connection.CreateChannelAsync())
                     {
                         var modeString = "+b *@" + model.hostmask;
                         var modeStringBytes = System.Text.Encoding.UTF8.GetBytes(modeString);
                         String message = String.Format("\\type\\MODE\\toChannelId\\{0}\\message\\{1}\\fromUserId\\-1\\includeSelf\\1", id, Convert.ToBase64String(modeStringBytes));
                         byte[] messageBodyBytes = System.Text.Encoding.UTF8.GetBytes(message);
 
-                        IBasicProperties props = channel.CreateBasicProperties();
-                        props.ContentType = "text/plain";
-                        channel.BasicPublish(PEERCHAT_EXCHANGE, PEERCAHT_CLIENT_MESSAGE_KEY, props, messageBodyBytes);
+                        await channel.BasicPublishAsync(PEERCHAT_EXCHANGE, PEERCAHT_CLIENT_MESSAGE_KEY, messageBodyBytes);
                     }
                 }
             }
@@ -477,18 +467,15 @@ namespace CoreWeb.Repository
             if (modeString.Length == 0 && !kickUser) return;
 
             ConnectionFactory factory = connectionFactory.Get();
-            using (IConnection connection = factory.CreateConnection())
+            await using (IConnection connection = await factory.CreateConnectionAsync())
             {
-                using (IModel channel = connection.CreateModel())
+                await using (IChannel channel = await connection.CreateChannelAsync())
                 {
-
-                    IBasicProperties props = channel.CreateBasicProperties();
-                    props.ContentType = "text/plain";
                     if(modeString.Length > 0) {
                         var modeStringBytes = System.Text.Encoding.UTF8.GetBytes(modeString);
                         String message = String.Format("\\type\\MODE\\toChannelId\\{0}\\message\\{1}\\fromUserId\\-1\\includeSelf\\1", channelId.ToString(), Convert.ToBase64String(modeStringBytes));
                         byte[] messageBodyBytes = System.Text.Encoding.UTF8.GetBytes(message); 
-                        channel.BasicPublish(PEERCHAT_EXCHANGE, PEERCAHT_CLIENT_MESSAGE_KEY, props, messageBodyBytes);                        
+                        await channel.BasicPublishAsync(PEERCHAT_EXCHANGE, PEERCAHT_CLIENT_MESSAGE_KEY, messageBodyBytes);                        
                     }
 
 
@@ -496,7 +483,7 @@ namespace CoreWeb.Repository
                         byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes("Banned");
                         String kickMessage = String.Format("\\type\\KICK\\toChannelId\\{0}\\message\\{1}\\fromUserId\\-1\\includeSelf\\1\\toUserSummary\\{2}", channelId.ToString(), Convert.ToBase64String(nameBytes), channelUserSummary.UserSummary.ToString());
                         byte[] kickMessageBytes = System.Text.Encoding.UTF8.GetBytes(kickMessage);
-                        channel.BasicPublish(PEERCHAT_EXCHANGE, PEERCAHT_CLIENT_MESSAGE_KEY, props, kickMessageBytes);
+                        await channel.BasicPublishAsync(PEERCHAT_EXCHANGE, PEERCAHT_CLIENT_MESSAGE_KEY, kickMessageBytes);
                         newModeflags = 0;
                         db.SortedSetRemove("channel_" + channelId + "_users", channelUserSummary.UserSummary.Id);
                         db.KeyDelete("channel_" + channelId + "_user_" + channelUserSummary.UserSummary.Id);
@@ -505,7 +492,7 @@ namespace CoreWeb.Repository
 
                     String modeflagsMessage = string.Format("\\type\\UPDATE_USER_CHANMODEFLAGS\\to\\{0}\\user_id\\{1}\\modeflags\\{2}", channelUserSummary.ChannelName, channelUserSummary.UserSummary.Id, newModeflags);
                     byte[] modeflagsMessageBytes = System.Text.Encoding.UTF8.GetBytes(modeflagsMessage);
-                    channel.BasicPublish(PEERCHAT_EXCHANGE, PEERCHAT_KEYUPDATE_KEY, props, modeflagsMessageBytes);
+                    await channel.BasicPublishAsync(PEERCHAT_EXCHANGE, PEERCHAT_KEYUPDATE_KEY, modeflagsMessageBytes);
                 }
             }
         }

@@ -136,10 +136,7 @@ namespace CoreWeb.Repository
             sliceItems.Add(new BsonInt32(lookup.pageSize.Value));
             var dataItems = new BsonDocument
             (
-                new BsonDocument
-                {
-                    new BsonDocument("$slice", sliceItems)
-                }
+                new BsonDocument("$slice", sliceItems)
             );
 
             return dataItems;
